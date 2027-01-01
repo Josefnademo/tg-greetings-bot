@@ -18,30 +18,83 @@
         min-height: 100vh;
         background: #000;
         color: #f5f5f7;
-        font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+        font-family:
+          ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 24px;
-        gap: 12px;
+        padding: 20px;
+        gap: 10px;
       }
       h1 {
         font-size: 18px;
         letter-spacing: 0.08em;
-        margin-bottom: 8px;
-        opacity: 0.9;
+        margin-bottom: 6px;
       }
-      a {
-        width: min(92vw, 340px);
-        padding: 13px 16px;
+      .card-btn {
+        width: min(92vw, 360px);
+        padding: 12px 15px;
         text-align: center;
         color: #fff;
-        text-decoration: none;
-        font-size: 14px;
+        font: inherit;
+        font-size: 13.5px;
+        cursor: pointer;
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 12px;
         background: rgba(255, 255, 255, 0.05);
+      }
+      .card-btn:hover {
+        background: rgba(255, 255, 255, 0.11);
+      }
+      details {
+        width: min(92vw, 360px);
+        margin-top: 8px;
+      }
+      summary {
+        cursor: pointer;
+        text-align: center;
+        font-size: 12.5px;
+        color: #9aa5b5;
+        padding: 8px;
+        border-radius: 10px;
+        border: 1px dashed rgba(255, 255, 255, 0.18);
+      }
+      .form {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      label {
+        font-size: 11px;
+        color: #8c96a5;
+      }
+      input,
+      textarea,
+      select {
+        width: 100%;
+        background: #111419;
+        color: #fff;
+        font: inherit;
+        font-size: 12.5px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      textarea {
+        min-height: 60px;
+        resize: vertical;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: #cdd5e0;
+      }
+      .row input {
+        width: auto;
       }
     </style>
   </head>
@@ -53,12 +106,14 @@
           title: "For everyone",
           msg: "Happy New Year 2027!\nWishing you peace, health, and bright moments ahead.",
           words: "HAPPY NEW YEAR 2027 JOY PEACE WISH ",
+          palette: "emerald",
         },
         ny_2027: {
           file: "anim_fireworks_2027.html",
           title: "Happy New Year",
           msg: "Cheers to 2027!\nNew chapter, bold goals, and great memories.",
           words: "2027 JOY HOPE SHINE MAGIC *",
+          palette: "gold",
         },
         ny_gold: {
           file: "anim_star_tree_gold.html",
@@ -72,6 +127,7 @@
           title: "Happy Birthday",
           msg: "Happy Birthday!\nWishing you a year full of energy, laughter, and great days.",
           words: "HAPPY BIRTHDAY WISH JOY *",
+          palette: "gold",
         },
         bloom_gold: {
           file: "anim_bloom_flower.html",
@@ -82,13 +138,17 @@
         },
       };
 
-      const tg = window.Telegram?.WebApp;
+      let tg = null;
+      try {
+        tg = window.Telegram?.WebApp || null;
+      } catch (_) {}
       const qs = new URLSearchParams(location.search);
-      const sp =
+      const sp = (
         tg?.initDataUnsafe?.start_param ||
         qs.get("tgWebAppStartParam") ||
         qs.get("preset") ||
-        "";
+        ""
+      ).trim();
 
       if (ROUTES[sp]) {
         const p = ROUTES[sp];
@@ -96,17 +156,91 @@
           title: qs.get("title") || p.title,
           msg: qs.get("msg") || p.msg,
           words: qs.get("words") || p.words,
+          palette: qs.get("palette") || p.palette,
           code: qs.get("code") || "1",
         });
-        if (p.palette) out.set("palette", qs.get("palette") || p.palette);
         location.replace(`./${p.file}?${out.toString()}${location.hash}`);
       }
     </script>
+
     <h1>Choose Greeting</h1>
-    <a href="./anim_newyear_tree.html">Classic New Year Tree</a>
-    <a href="./anim_fireworks_2027.html">Fireworks &amp; 2027</a>
-    <a href="./anim_star_tree_gold.html">Golden 3D Spiral Tree</a>
-    <a href="./anim_birthday_cake.html">Birthday Cake</a>
-    <a href="./anim_bloom_flower.html">3D Blooming Flower</a>
+    <button class="card-btn" onclick="openAnim('anim_newyear_tree.html')">
+      Classic New Year Tree
+    </button>
+    <button class="card-btn" onclick="openAnim('anim_fireworks_2027.html')">
+      Fireworks &amp; 2027
+    </button>
+    <button class="card-btn" onclick="openAnim('anim_star_tree_gold.html')">
+      Golden 3D Spiral Tree
+    </button>
+    <button class="card-btn" onclick="openAnim('anim_birthday_cake.html')">
+      Birthday Cake
+    </button>
+    <button class="card-btn" onclick="openAnim('anim_bloom_flower.html')">
+      3D Blooming Flower
+    </button>
+
+    <details>
+      <summary>Customize text &amp; style (optional)</summary>
+      <div class="form">
+        <div>
+          <label>Top Title</label
+          ><input id="cTitle" placeholder="e.g. Happy New Year" />
+        </div>
+        <div>
+          <label>Final Message</label
+          ><textarea
+            id="cMsg"
+            placeholder="e.g. Wishing you peace and great moments!"
+          ></textarea>
+        </div>
+        <div>
+          <label>Mosaic Words / Symbols</label
+          ><input id="cWords" placeholder="e.g. 2027 JOY PEACE SHINE" />
+        </div>
+        <div>
+          <label>Palette</label>
+          <select id="cPalette">
+            <option value="">Default for animation</option>
+            <option value="emerald">Emerald (pine/mint)</option>
+            <option value="gold">Champagne Gold</option>
+            <option value="ice">Ice Blue</option>
+            <option value="rose">Rose Velvet (flower)</option>
+            <option value="violet">Violet (flower)</option>
+          </select>
+        </div>
+        <div>
+          <label>Tree Intro Shape</label>
+          <select id="cIntro">
+            <option value="star">Star (universal)</option>
+            <option value="snowflake">Snowflake</option>
+            <option value="heart">Heart</option>
+          </select>
+        </div>
+        <label class="row"
+          ><input type="checkbox" id="cCode" checked /> Show code box at
+          bottom</label
+        >
+      </div>
+    </details>
+
+    <script>
+      function openAnim(file) {
+        const out = new URLSearchParams();
+        const title = document.getElementById("cTitle").value.trim();
+        const msg = document.getElementById("cMsg").value.trim();
+        const words = document.getElementById("cWords").value.trim();
+        const pal = document.getElementById("cPalette").value;
+        const intro = document.getElementById("cIntro").value;
+        const code = document.getElementById("cCode").checked ? "1" : "0";
+        if (title) out.set("title", title);
+        if (msg) out.set("msg", msg);
+        if (words) out.set("words", words);
+        if (pal) out.set("palette", pal);
+        if (file === "anim_newyear_tree.html" && intro) out.set("intro", intro);
+        out.set("code", code);
+        location.href = `./${file}?${out.toString()}`;
+      }
+    </script>
   </body>
 </html>

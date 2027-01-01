@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Cheers to 2027</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+        font-family:
+          ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+        color: #fff;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #header {
+        position: fixed;
+        top: max(6.5vh, env(safe-area-inset-top) + 14px);
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: clamp(18px, 4.6vw, 26px);
+        letter-spacing: 0.08em;
+        text-shadow: 0 0 18px rgba(255, 214, 102, 0.5);
+        pointer-events: none;
+        z-index: 3;
+      }
+      #cursor {
+        display: inline-block;
+        width: 2px;
+        height: 1em;
+        background: #ffe49c;
+        vertical-align: -0.15em;
+        margin-left: 3px;
+        animation: blink 0.85s steps(1) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      #codebox {
+        position: fixed;
+        left: 50%;
+        bottom: max(3.6vh, env(safe-area-inset-bottom) + 14px);
+        transform: translateX(-50%);
+        width: min(92vw, 430px);
+        background: rgba(14, 16, 22, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+        z-index: 4;
+        transition:
+          opacity 0.75s ease,
+          transform 0.75s ease;
+      }
+      #codebox.hidden {
+        opacity: 0;
+        transform: translateX(-50%) translateY(20px);
+        pointer-events: none;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 13px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 11px;
+        color: #8c96a5;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+      }
+      .r {
+        background: #ff5f57;
+      }
+      .y {
+        background: #febc2e;
+      }
+      .g {
+        background: #28c840;
+      }
+      .fname {
+        margin: 0 auto;
+        padding-right: 36px;
+      }
+      #codelines {
+        padding: 10px 12px 12px;
+        font-size: 11.2px;
+        line-height: 1.56;
+      }
+      .cline {
+        display: flex;
+        gap: 10px;
+        padding: 1px 6px;
+        border-radius: 5px;
+        white-space: pre;
+        overflow: hidden;
+      }
+      .cline.active {
+        background: rgba(255, 214, 102, 0.13);
+        box-shadow: inset 2px 0 0 #ffd666;
+      }
+      .ln {
+        color: #525d6b;
+        min-width: 16px;
+        text-align: right;
+      }
+      .kw {
+        color: #c792ea;
+      }
+      .fn {
+        color: #82aaff;
+      }
+      .st {
+        color: #c3e88d;
+      }
+      .nu {
+        color: #f78c6c;
+      }
+      #msg {
+        position: fixed;
+        left: 6vw;
+        right: 6vw;
+        bottom: max(10vh, env(safe-area-inset-bottom) + 30px);
+        text-align: center;
+        font-size: clamp(14.5px, 3.8vw, 19px);
+        line-height: 1.62;
+        white-space: pre-line;
+        text-shadow: 0 0 22px rgba(255, 214, 102, 0.45);
+        opacity: 0;
+        transform: translateY(12px);
+        transition:
+          opacity 1.15s ease,
+          transform 1.15s ease;
+        pointer-events: none;
+        z-index: 3;
+      }
+      #msg.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="header"><span id="titleText"></span><span id="cursor"></span></div>
+    <canvas id="c"></canvas>
+    <div id="codebox">
+      <div class="bar">
+        <span class="dot r"></span><span class="dot y"></span
+        ><span class="dot g"></span><span class="fname">celebrate.py</span>
+      </div>
+      <div id="codelines"></div>
+    </div>
+    <div id="msg"></div>
+
+    <script>
+      let tg = null;
+      try {
+        tg = window.Telegram?.WebApp || null;
+        if (tg) {
+          tg.ready?.();
+          tg.expand?.();
+          tg.setHeaderColor?.("#000000");
+          tg.setBackgroundColor?.("#000000");
+          tg.requestFullscreen?.();
+        }
+      } catch (_) {}
+
+      const qs = new URLSearchParams(location.search);
+      const TITLE = qs.get("title") || "Happy New Year";
+      const FINAL_MSG =
+        qs.get("msg") ||
+        "Cheers to 2027!\nNew chapter, bold goals, and great memories.";
+      const YEAR_TEXT = (qs.get("year") || "2027").slice(0, 8);
+      const WORDS =
+        (qs.get("words") || "2027 JOY HOPE SHINE MAGIC *+·")
+          .toUpperCase()
+          .trim() || "2027*";
+      const SHOW_CODE = qs.get("code") !== "0";
+
+      document.getElementById("msg").textContent = FINAL_MSG;
+      if (!SHOW_CODE)
+        document.getElementById("codebox").classList.add("hidden");
+
+      const CODE = [
+        `<span class="kw">from</span> sky <span class="kw">import</span> rocket, burst`,
+        `year = <span class="st">"${YEAR_TEXT}"</span>`,
+        `matrix = <span class="fn">sample_glyphs</span>(year, dense=<span class="kw">True</span>)`,
+        `<span class="kw">for</span> r <span class="kw">in</span> <span class="fn">launch_salvo</span>(count=<span class="nu">5</span>):`,
+        `    sparks += <span class="fn">double_burst</span>(r, trail=<span class="nu">0.9</span>)`,
+        `<span class="kw">for</span> p, dest <span class="kw">in</span> <span class="fn">zip</span>(sparks, matrix):`,
+        `    p.<span class="fn">converge</span>(dest, shimmer=<span class="kw">True</span>)`,
+        `<span class="kw">return</span> <span class="fn">celebrate</span>(year)`,
+      ];
+
+      const cl = document.getElementById("codelines");
+      let lastCodeIdx = -1;
+      function drawCode(idx) {
+        if (!SHOW_CODE || idx === lastCodeIdx) return;
+        lastCodeIdx = idx;
+        const s = Math.max(0, Math.min(CODE.length - 5, idx - 2));
+        cl.innerHTML = CODE.slice(s, s + 5)
+          .map(
+            (line, k) =>
+              `<div class="cline ${s + k === idx ? "active" : ""}"><span class="ln">${s + k + 1}</span><span>${line}</span></div>`,
+          )
+          .join("");
+      }
+      drawCode(0);
+
+      const canvas = document.getElementById("c");
+      const ctx = canvas.getContext("2d");
+      const b1 = document.createElement("canvas");
+      const b1x = b1.getContext("2d");
+
+      let W = 0,
+        H = 0,
+        dpr = 1;
+      let morph = [],
+        rockets = [],
+        sparks = [],
+        stepSize = 8;
+      let startTime = performance.now();
+      let lastLaunch = -1;
+
+      const PALETTE = [
+        "#ffe082",
+        "#ffd166",
+        "#7df9ff",
+        "#a2ffdf",
+        "#ff8fab",
+        "#fff5d6",
+      ];
+
+      function sampleTargets() {
+        const off = document.createElement("canvas");
+        off.width = W;
+        off.height = H;
+        const ox = off.getContext("2d");
+        const fs = Math.min(W * 0.3, H * 0.24, 210);
+        ox.fillStyle = "#fff";
+        ox.font = `900 ${fs}px ui-monospace, Menlo, monospace`;
+        ox.textAlign = "center";
+        ox.textBaseline = "middle";
+        ox.fillText(YEAR_TEXT, W * 0.5, H * 0.42);
+
+        const img = ox.getImageData(0, 0, W, H).data;
+        stepSize = Math.max(7, Math.floor(fs / 18));
+        morph = [];
+        let idx = 0;
+        for (let y = 0; y < H; y += stepSize) {
+          for (
+            let x = 0;
+            x < W;
+            x += Math.max(6, Math.floor(stepSize * 0.85))
+          ) {
+            if (img[(y * W + x) * 4 + 3] > 140) {
+              const a = idx * 2.3999;
+              const d = Math.min(W, H) * (0.28 + Math.random() * 0.38);
+              morph.push({
+                tx: x,
+                ty: y,
+                sx: W * 0.5 + Math.cos(a) * d,
+                sy: H * 0.42 + Math.sin(a) * d,
+                ch:
+                  WORDS[idx % WORDS.length] === " "
+                    ? "*"
+                    : WORDS[idx % WORDS.length],
+                col:
+                  idx % 5 === 0
+                    ? "#ffffff"
+                    : idx % 3 === 0
+                      ? "#ffd970"
+                      : idx % 2 === 0
+                        ? "#7df9ff"
+                        : "#aaffdf",
+                phase: Math.random() * 6.28,
+              });
+              idx++;
+            }
+          }
+        }
+      }
+
+      function launchRocket() {
+        const tx = W * (0.18 + Math.random() * 0.64);
+        const ty = H * (0.18 + Math.random() * 0.28);
+        const col = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+        rockets.push({
+          x: tx + (Math.random() - 0.5) * W * 0.14,
+          y: H * 0.88,
+          tx,
+          ty,
+          vx: 0,
+          vy: 0,
+          col,
+          t0: 0,
+          dur: 0.72 + Math.random() * 0.25,
+          sx: tx + (Math.random() - 0.5) * W * 0.14,
+          sy: H * 0.88,
+        });
+      }
+
+      function explode(cx, cy, col) {
+        const count = 64;
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.1;
+          const ring = i % 2 === 0 ? 1.0 : 0.56;
+          const sp = (68 + Math.random() * 98) * ring;
+          sparks.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 1,
+            decay: 0.48 + Math.random() * 0.36,
+            col: ring < 0.7 ? "#fff8de" : col,
+            ch: "*+·•✦"[i % 5],
+          });
+        }
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        b1.width = Math.max(64, Math.floor(W / 3));
+        b1.height = Math.max(64, Math.floor(H / 3));
+        sampleTargets();
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function easeOutExpo(x) {
+        x = Math.max(0, Math.min(1, x));
+        return x === 1 ? 1 : 1 - Math.pow(2, -10 * x);
+      }
+
+      function loop(now) {
+        const t = (now - startTime) / 1000;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = t < 0.05 ? "#000" : "rgba(0,0,0,0.24)";
+        ctx.fillRect(0, 0, W, H);
+
+        document.getElementById("titleText").textContent = TITLE.slice(
+          0,
+          Math.min(TITLE.length, Math.floor(t * 14)),
+        );
+        drawCode(
+          Math.min(CODE.length - 1, Math.floor((t / 9.8) * CODE.length)),
+        );
+        if (SHOW_CODE)
+          document
+            .getElementById("codebox")
+            .classList.toggle("hidden", t > 10.2);
+        document.getElementById("msg").classList.toggle("show", t > 10.6);
+
+        const gap = t < 4.4 ? 0.65 : 1.75;
+        if (t - lastLaunch > gap) {
+          lastLaunch = t;
+          launchRocket();
+        }
+
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          r.t0 += 0.016;
+          const p = Math.min(1, r.t0 / r.dur);
+          const e = 1 - Math.pow(1 - p, 2);
+          r.x = r.sx + (r.tx - r.sx) * e;
+          r.y = r.sy + (r.ty - r.sy) * e;
+          ctx.fillStyle = "#fff8dc";
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          sparks.push({
+            x: r.x,
+            y: r.y,
+            vx: (Math.random() - 0.5) * 18,
+            vy: 18,
+            life: 0.45,
+            decay: 1.4,
+            col: r.col,
+            ch: "·",
+          });
+          if (p >= 1) {
+            explode(r.tx, r.ty, r.col);
+            rockets.splice(i, 1);
+          }
+        }
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "700 11px monospace";
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const p = sparks[i];
+          p.life -= p.decay * 0.016;
+          if (p.life <= 0) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * 0.016;
+          p.y += p.vy * 0.016;
+          p.vy += 38 * 0.016;
+          p.vx *= 0.985;
+          ctx.globalAlpha = Math.max(0, p.life * (t < 4.5 ? 0.96 : 0.72));
+          ctx.fillStyle = p.col;
+          ctx.fillText(p.ch, p.x, p.y);
+        }
+
+        if (t > 4.0) {
+          const p = easeOutExpo((t - 4.0) / 3.4);
+          const scanX = ((t * 140) % (W * 1.4)) - W * 0.2;
+          const tile = stepSize * 0.74;
+          ctx.font = `800 ${Math.max(7.5, stepSize * 0.96)}px monospace`;
+          for (const m of morph) {
+            const mx = m.sx + (m.tx - m.sx) * p;
+            const my = m.sy + (m.ty - m.sy) * p;
+            const sheen = Math.max(0, 1 - Math.abs(mx - scanX) / (W * 0.16));
+            ctx.globalAlpha = Math.min(1, p * 1.2) * (0.35 + sheen * 0.35);
+            ctx.fillStyle = sheen > 0.45 ? "#fffdf0" : m.col;
+            ctx.fillRect(
+              mx - tile * 0.45,
+              my - tile * 0.45,
+              tile * 0.9,
+              tile * 0.9,
+            );
+            ctx.globalAlpha =
+              Math.min(1, p * 1.25) * (0.78 + 0.22 * Math.sin(t * 4 + m.phase));
+            ctx.fillStyle = sheen > 0.5 ? "#ffffff" : m.col;
+            ctx.fillText(m.ch, mx, my + 0.3);
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        b1x.clearRect(0, 0, b1.width, b1.height);
+        b1x.drawImage(canvas, 0, 0, b1.width, b1.height);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(b1, 0, 0, W, H);
+        ctx.restore();
+
+        requestAnimationFrame(loop);
+      }
+
+      function replay() {
+        startTime = performance.now();
+        lastLaunch = -1;
+        rockets = [];
+        sparks = [];
+        lastCodeIdx = -1;
+        drawCode(0);
+      }
+      window.addEventListener("dblclick", replay);
+      let lastTap = 0;
+      window.addEventListener("touchend", () => {
+        const n = Date.now();
+        if (n - lastTap < 300) replay();
+        lastTap = n;
+      });
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>
