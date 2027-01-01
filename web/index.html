@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    />
+    <title>Greetings</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-height: 100vh;
+        background: #000;
+        color: #f5f5f7;
+        font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        gap: 12px;
+      }
+      h1 {
+        font-size: 18px;
+        letter-spacing: 0.08em;
+        margin-bottom: 8px;
+        opacity: 0.9;
+      }
+      a {
+        width: min(92vw, 340px);
+        padding: 13px 16px;
+        text-align: center;
+        color: #fff;
+        text-decoration: none;
+        font-size: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.05);
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      const ROUTES = {
+        ny_all: {
+          file: "anim_newyear_tree.html",
+          title: "For everyone",
+          msg: "Happy New Year 2027!\nWishing you peace, health, and bright moments ahead.",
+          words: "HAPPY NEW YEAR 2027 JOY PEACE WISH ",
+        },
+        ny_2027: {
+          file: "anim_fireworks_2027.html",
+          title: "Happy New Year",
+          msg: "Cheers to 2027!\nNew chapter, bold goals, and great memories.",
+          words: "2027 JOY HOPE SHINE MAGIC *",
+        },
+        ny_gold: {
+          file: "anim_star_tree_gold.html",
+          title: "Season's greetings",
+          msg: "Happy New Year 2027!\nMay every step forward bring light and success.",
+          words: "2027 GOLD STAR WISH PEACE ·*",
+          palette: "gold",
+        },
+        bday: {
+          file: "anim_birthday_cake.html",
+          title: "Happy Birthday",
+          msg: "Happy Birthday!\nWishing you a year full of energy, laughter, and great days.",
+          words: "HAPPY BIRTHDAY WISH JOY *",
+        },
+        bloom_gold: {
+          file: "anim_bloom_flower.html",
+          title: "For you",
+          msg: "Wishing you a bright, warm day\nand plenty of reasons to smile.",
+          words: "SHINE PEACE JOY BLOOM WISH ",
+          palette: "gold",
+        },
+      };
+
+      const tg = window.Telegram?.WebApp;
+      const qs = new URLSearchParams(location.search);
+      const sp =
+        tg?.initDataUnsafe?.start_param ||
+        qs.get("tgWebAppStartParam") ||
+        qs.get("preset") ||
+        "";
+
+      if (ROUTES[sp]) {
+        const p = ROUTES[sp];
+        const out = new URLSearchParams({
+          title: qs.get("title") || p.title,
+          msg: qs.get("msg") || p.msg,
+          words: qs.get("words") || p.words,
+          code: qs.get("code") || "1",
+        });
+        if (p.palette) out.set("palette", qs.get("palette") || p.palette);
+        location.replace(`./${p.file}?${out.toString()}${location.hash}`);
+      }
+    </script>
+    <h1>Choose Greeting</h1>
+    <a href="./anim_newyear_tree.html">Classic New Year Tree</a>
+    <a href="./anim_fireworks_2027.html">Fireworks &amp; 2027</a>
+    <a href="./anim_star_tree_gold.html">Golden 3D Spiral Tree</a>
+    <a href="./anim_birthday_cake.html">Birthday Cake</a>
+    <a href="./anim_bloom_flower.html">3D Blooming Flower</a>
+  </body>
+</html>
